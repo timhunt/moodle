@@ -209,46 +209,6 @@ final class database_logger_test extends \advanced_testcase {
     }
 
     /**
-     * Ensure that the delete_task_logs function performs necessary deletion tasks.
-     *
-     * @param   mixed   $ids
-     */
-    #[\PHPUnit\Framework\Attributes\DataProvider('delete_task_logs_provider')]
-    public function test_delete_task_logs($ids): void {
-        $DB = $this->mock_database();
-        $DB->expects($this->once())
-            ->method('delete_records_list')
-            ->with(
-                $this->equalTo('task_log'),
-                $this->equalTo('id'),
-                $this->callback(function($deletedids) use ($ids) {
-                    sort($ids);
-                    $idvalues = array_values($deletedids);
-                    sort($idvalues);
-
-                    return $ids == $idvalues;
-                })
-            );
-
-        database_logger::delete_task_logs($ids);
-    }
-
-    /**
-     * Data provider for delete_task_logs tests.
-     *
-     * @return  array
-     */
-    public static function delete_task_logs_provider(): array {
-        return [
-            [
-                [0],
-                [1],
-                [1, 2, 3, 4, 5],
-            ],
-        ];
-    }
-
-    /**
      * Ensure that the retention period applies correctly.
      */
     public function test_cleanup_retention(): void {
@@ -378,6 +338,23 @@ final class database_logger_test extends \advanced_testcase {
             array_values($DB->get_records('task_log', ['classname' => \core\task\badges_cron_task::class], 'timestart DESC'))
         );
 
+        // Set to 0, meaning don't limit by number (just by task_logretention). Should not delete anything.
+        set_config('task_logretainruns', 0);
+        \core\task\database_logger::cleanup();
+        $this->assertEquals(144, $DB->count_records('task_log'));
+        $this->assertEquals(72, $DB->count_records('task_log', ['classname' => \core\task\cache_cron_task::class]));
+        $this->assertEquals(72, $DB->count_records('task_log', ['classname' => \core\task\badges_cron_task::class]));
+
+        // The list of records should now only contain the first 72 of each.
+        $this->assertEquals(
+            array_slice($cachecronrecords, 0, 72),
+            array_values($DB->get_records('task_log', ['classname' => \core\task\cache_cron_task::class], 'timestart DESC'))
+        );
+        $this->assertEquals(
+            array_slice($badgescronrecords, 0, 72),
+            array_values($DB->get_records('task_log', ['classname' => \core\task\badges_cron_task::class], 'timestart DESC'))
+        );
+
         // Configured to only retain 24 should bring that down to a total of 48, or 24 each.
         set_config('task_logretainruns', 24);
         \core\task\database_logger::cleanup();
@@ -411,11 +388,6 @@ final class database_logger_test extends \advanced_testcase {
             array_slice($badgescronrecords, 0, 5),
             array_values($DB->get_records('task_log', ['classname' => \core\task\badges_cron_task::class], 'timestart DESC'))
         );
-
-        // Configured to only retain 0 should bring that down to none.
-        set_config('task_logretainruns', 0);
-        \core\task\database_logger::cleanup();
-        $this->assertEquals(0, $DB->count_records('task_log'));
     }
 
     /**

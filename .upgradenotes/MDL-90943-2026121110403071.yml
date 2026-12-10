@@ -1,0 +1,15 @@
+issueNumber: MDL-90943
+notes:
+  core:
+    - message: >
+        In \core\task\database_logger::delete_task_logs, which had a poor API,
+        has been deprecated. There is a new delete_task_logs_older_than which
+        should be used instead, not that this was ever really intended to be
+        used outside this class.
+
+        Also, the admin setting $CFG->task_logretainruns has slightly changed
+        its meaning. Now, a value of 0 means don't remove log entries based on
+        the number than exist. Previously, 0 meant delete all logs once per
+        day, but if you don't want to log task runs, there is a separate setting
+        clearly for that.
+      type: deprecated
