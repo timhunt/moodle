@@ -1,0 +1,10 @@
+issueNumber: MDL-90943
+notes:
+  core:
+    - message: >
+        The admin setting $CFG->task_logretainruns has slightly changed
+        its meaning. Now, a value of 0 means don't remove log entries based on
+        the number than exist. Previously, 0 meant delete all logs once per
+        day, but if you don't want to log task runs, there is a separate setting
+        clearly for that.
+      type: changed
